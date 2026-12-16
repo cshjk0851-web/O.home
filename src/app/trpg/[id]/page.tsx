@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useHrefBlock } from '@/components/shell/MenuGuard';
 import { sectionHref, MAIN_SEC, secStamp, useSectionTitle } from '@/lib/sectionStore';
 import { useAuth } from '@/lib/auth';
+import { useMemberWrite } from '@/lib/memberWrite';
 import { useLocalList } from '@/lib/postStore';
 import { TrpgLog, TRPG_SEED, TrpgLogBody, TRPG_BODY_SEED, bodyVisibility, showAsHtml, decodeLogText, logNo, saveLogBody } from '@/lib/galleryStore';
 import { Relation, REL_SEED, Character, CHAR_SEED, charGrant } from '@/lib/charStore';
@@ -42,6 +43,7 @@ export default function TrpgDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { user, isAdmin } = useAuth();
+  const { canManage } = useMemberWrite();
   const toast = useToast();
   const [logs, setLogs, loaded] = useLocalList<TrpgLog>('ohome.trpg.v1', TRPG_SEED);
   // 본문은 목록과 분리 저장 (v2.0 — 나만보기 로그도 목록엔 뜨게 하려고 목록 문서의 질의 조건이
@@ -71,7 +73,7 @@ export default function TrpgDetailPage() {
     const ch = allChars.find(c => c.id === m.charId);
     return ch ? !!charGrant(ch, user.id) : false;
   });
-  const baseAllowed = !!l && (isAdmin || isRelPartner
+  const baseAllowed = !!l && (isAdmin || canManage(l) || isRelPartner
     || l.visibility === 'public' || (l.visibility === 'member' && !!user));
 
   // 비밀번호 열람 (4.3) — 세션 동안 유지
@@ -325,7 +327,7 @@ html,body{margin:0!important;padding:0!important;height:auto!important;min-heigh
         <p>{logNo(l)}{[l.writer, l.withText].filter(Boolean).map(x => ` · ${x}`).join('')}{l.date ? ` · ${l.date.replace(/-/g, '.')}` : ''}</p>
         <div className="head-actions">
           {rel && <button className="btn btn-dark" onClick={() => router.push(`/rels/${rel.id}`)}>{rel.name} ›</button>}
-          {isAdmin && <button className="btn btn-dark" onClick={() => {
+          {canManage(l) && <button className="btn btn-dark" onClick={() => {
             setE({
               noText: l.noText ?? '', title: l.title, catchphrase: l.catchphrase ?? '', writer: l.writer,
               withText: l.withText, relId: l.relId ?? 'none', date: l.date ?? '',
@@ -341,7 +343,7 @@ html,body{margin:0!important;padding:0!important;height:auto!important;min-heigh
             if (l.thumbColor) { setEC1(l.thumbColor.c1); if (l.thumbColor.c2) setEC2(l.thumbColor.c2); }
             setEOpen(true);
           }}>EDIT</button>}
-          {isAdmin && <button className="btn btn-dark" onClick={() => setDelAsk(true)}>DELETE</button>}
+          {canManage(l) && <button className="btn btn-dark" onClick={() => setDelAsk(true)}>DELETE</button>}
         </div>
       </div>
 

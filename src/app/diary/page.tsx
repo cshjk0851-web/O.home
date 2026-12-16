@@ -4,6 +4,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
+import { useMemberWrite } from '@/lib/memberWrite';
 import { useSectionParam, filterSection, sectionSetter } from '@/lib/sectionStore';
 import { useLocalList } from '@/lib/postStore';
 import { DiaryPost, DIARY_SEED, Mood, MOOD_SEED, moodTint } from '@/lib/diaryStore';
@@ -50,6 +51,7 @@ function DiaryBody({ p, onOpen }: { p: DiaryPost; onOpen: (ids: string[], idx: n
 function DiaryPageInner() {
   const router = useRouter();
   const { user, isAdmin } = useAuth();
+  const { canAdd, canManage } = useMemberWrite();
   const [postsAll, setPostsAll, loaded] = useLocalList<DiaryPost>('ohome.diary.v1', DIARY_SEED);
   // 여러 개로 만든 섹션 (v2.0) — 주소의 ?s= 가 가리키는 것만 보여 준다
   const sec = useSectionParam('diary');
@@ -78,7 +80,7 @@ function DiaryPageInner() {
 
   const query = q.trim().toLowerCase();
   const monthKey = `${view.y}-${String(view.m + 1).padStart(2, '0')}`;
-  const canSee = (p: DiaryPost) => isAdmin || (p.visibility === 'public' || (p.visibility === 'member' && !!user));
+  const canSee = (p: DiaryPost) => isAdmin || canManage(p) || (p.visibility === 'public' || (p.visibility === 'member' && !!user));
   const visible = posts
     .filter(canSee)
     .filter(p => fMood === 'all' || p.moodId === fMood)
@@ -102,7 +104,7 @@ function DiaryPageInner() {
   const shown = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const moodOf = (id: string) => moods.find(m => m.id === id);
   const cnt = (mid: string) => posts
-    .filter(p => isAdmin || (p.visibility === 'public' || (p.visibility === 'member' && !!user)))
+    .filter(p => isAdmin || canManage(p) || (p.visibility === 'public' || (p.visibility === 'member' && !!user)))
     .filter(p => mid === 'all' || p.moodId === mid).length;
 
   return (
@@ -133,7 +135,7 @@ function DiaryPageInner() {
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <SearchBar placeholder="제목 검색" onSearch={v => { setQ(v); setPage(1); }} />
-          {isAdmin && <button className="btn btn-dark" onClick={() => router.push('/diary/write')}>＋ WRITE</button>}
+          {canAdd && <button className="btn btn-dark" onClick={() => router.push('/diary/write')}>＋ WRITE</button>}
         </div>
       </div>
 
@@ -160,7 +162,7 @@ function DiaryPageInner() {
               <div className="dy-fold" aria-hidden={!opened}>
                 <div className="dy-fold-in">
                   <DiaryBody p={p} onOpen={(ids, idx) => setLb({ srcs: ids, idx })} />
-                  {isAdmin && (
+                  {canManage(p) && (
                     <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', padding: '0 0 14px' }}>
                       <button className="btn btn-ghost" style={{ padding: '4px 11px', fontSize: 10.5 }}
                         onClick={() => router.push(`/diary/${p.id}/edit`)}>EDIT</button>

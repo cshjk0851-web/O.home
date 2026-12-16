@@ -1,15 +1,15 @@
 'use client';
 // TRPG 캐릭터 등록 (v1.9 — 페이지형)
-import { useAuth } from '@/lib/auth';
+import { useMemberWrite } from '@/lib/memberWrite';
 import { PageTitle, EditableDesc } from '@/components/ui/PageText';
 import { TCharForm } from '@/components/trpg/TCharForm';
 
 export default function TCharNewPage() {
-  const { isAdmin } = useAuth();
-  if (!isAdmin) {
+  const { canAdd } = useMemberWrite();
+  if (!canAdd) {
     return (
       <section className="page">
-        <div className="page-head"><PageTitle>TRPG CHARACTERS</PageTitle><p>관리자 전용 페이지</p></div>
+        <div className="page-head"><PageTitle>TRPG CHARACTERS</PageTitle><p>로그인 후 이용할 수 있습니다</p></div>
       </section>
     );
   }

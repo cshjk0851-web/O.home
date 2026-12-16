@@ -2,7 +2,7 @@
 // 일기 쓰기 (4.14) — 페이지형
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/auth';
+import { useMemberWrite } from '@/lib/memberWrite';
 import { useLocalList, newId } from '@/lib/postStore';
 import { DiaryPost, DIARY_SEED, Mood, MOOD_SEED } from '@/lib/diaryStore';
 import { DiaryForm } from '@/components/diary/DiaryForm';
@@ -11,15 +11,15 @@ import { PageTitle, EditableDesc } from '@/components/ui/PageText';
 
 export default function DiaryWritePage() {
   const router = useRouter();
-  const { isAdmin } = useAuth();
+  const { canAdd } = useMemberWrite();
   const toast = useToast();
   const [posts, setPosts] = useLocalList<DiaryPost>('ohome.diary.v1', DIARY_SEED);
   const [moods] = useLocalList<Mood>('ohome.moods.v1', MOOD_SEED);
 
-  if (!isAdmin) {
+  if (!canAdd) {
     return (
       <section className="page">
-        <div className="page-head"><PageTitle>DIARY</PageTitle><p>일기는 관리자만 쓸 수 있습니다</p></div>
+        <div className="page-head"><PageTitle>DIARY</PageTitle><p>로그인 후 이용할 수 있습니다</p></div>
       </section>
     );
   }

@@ -11,6 +11,9 @@ import {
 } from './types';
 import { visFloorOf } from '../visFloor';
 
+/** 회원도 글을 쓰는 컬렉션 — fetchList가 행의 authorId를 항목에 함께 내준다 */
+const MEMBER_WRITE_COLLS = ['trpg_logs', 'trpg_log_bodies', 'trpg_chars', 'playlog', 'diary', 'threads', 'dotori'];
+
 type FirebaseCfg = Extract<BackendConfig, { kind: 'firebase' }>;
 
 export async function createFirebaseBackend(cfg: FirebaseCfg): Promise<Backend> {
@@ -283,8 +286,10 @@ export async function createFirebaseBackend(cfg: FirebaseCfg): Promise<Backend> 
       const seen = new Map<string, { sort: number; item: T }>();
       snaps.forEach(s => s.docs.forEach(d => {
         if (seen.has(d.id)) return;
-        const raw = d.data() as { data?: Record<string, unknown>; sort?: number };
-        seen.set(d.id, { sort: raw.sort ?? 0, item: { ...(raw.data ?? {}), id: d.id } as T });
+        const raw = d.data() as { data?: Record<string, unknown>; sort?: number; authorId?: string | null };
+        // 회원도 쓰는 메뉴는 글쓴이를 항목에 실어 준다 — 화면이 「내 글만 수정·삭제」를 판단하는 데 쓴다 (lib/memberWrite)
+        const withAuthor = MEMBER_WRITE_COLLS.includes(coll) && raw.authorId ? { authorId: raw.authorId } : {};
+        seen.set(d.id, { sort: raw.sort ?? 0, item: { ...withAuthor, ...(raw.data ?? {}), id: d.id } as T });
       }));
       return [...seen.values()].sort((a, b) => a.sort - b.sort).map(v => v.item);
     },

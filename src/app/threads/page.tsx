@@ -5,6 +5,7 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
+import { useMemberWrite } from '@/lib/memberWrite';
 import { useSectionParam, filterSection, sectionSetter, secQuery, sectionHref } from '@/lib/sectionStore';
 import {
   useLocalList, newId, fmtDate, Comment,
@@ -74,6 +75,7 @@ function PostImgs({ p, onOpen }: { p: ThreadPost; onOpen: (ids: string[], idx: n
 function ThreadsPageInner() {
   const router = useRouter();
   const { user, isAdmin } = useAuth();
+  const { canAdd, canManage } = useMemberWrite();
   const toast = useToast();
   const del = useConfirmDelete();
   const { familyOf } = useFonts();
@@ -101,7 +103,7 @@ function ThreadsPageInner() {
 
   // 공개범위 → 분류 필터 → 검색, 최근 글 순
   const visible = useMemo(() => works
-    .filter(w => isAdmin || w.visibility === 'public' || (w.visibility === 'member' && user))
+    .filter(w => isAdmin || canManage(w) || w.visibility === 'public' || (w.visibility === 'member' && user))
     .filter(w => cat === 'all' || w.catId === cat)
     .filter(w => !q || w.title.includes(q))
     .sort((a, b) => lastDate(b).localeCompare(lastDate(a))), [works, isAdmin, user, cat, q]);
@@ -282,7 +284,7 @@ function ThreadsPageInner() {
             <button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>리스트</button>
           </div>
           <SearchBar onSearch={setQ} />
-          {isAdmin && (
+          {canAdd && (
             <button className="btn btn-dark" style={{ whiteSpace: 'nowrap' }}
               onClick={() => router.push('/threads/new' + secQuery('threads', sec.id))}>＋ NEW THREAD</button>
           )}
@@ -300,7 +302,7 @@ function ThreadsPageInner() {
             <div key={w.id} className="panel thr-card"
               onClick={() => { setSelId(w.id); setView('thread'); }}
               /* 우클릭 → 메뉴 → 삭제 확인 모달 (v2.0 사용자 요청) — 리스트 보기에는 삭제 버튼이 없었다 */
-              onContextMenu={e => { if (!isAdmin) return; e.preventDefault(); setWCtx({ x: e.clientX, y: e.clientY, id: w.id }); }}>
+              onContextMenu={e => { if (!canManage(w)) return; e.preventDefault(); setWCtx({ x: e.clientX, y: e.clientY, id: w.id }); }}>
               <div className="th">
                 <CroppedBlobImg fileRef={w.posterId} crop={w.posterCrop} ph={w.ph} />
                 <span className="pill dark" style={threadBadgeStyle(cats.find(c => c.id === w.catId))}>
@@ -342,7 +344,7 @@ function ThreadsPageInner() {
                       타래 시작 {fmtMD(sel.created)} · 글 {sel.posts.length}
                       {sel.visibility !== 'public' && ` · ${sel.visibility === 'member' ? '멤버공개' : '나만보기'}`}
                     </small>
-                    {isAdmin && (
+                    {canManage(sel) && (
                       <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
                         <button className="btn btn-ghost" style={{ padding: '3px 10px', fontSize: 10.5 }}
                           onClick={() => router.push(`/threads/${sel.id}/edit`)}>EDIT</button>
@@ -374,7 +376,7 @@ function ThreadsPageInner() {
                           </>
                         )}
                         <div className="tm">{fmtMDHM(p.date)}</div>
-                        {isAdmin && (
+                        {canManage(sel) && (
                           <div className="hv-actions">
                             <button onClick={() => openEdit(p)}>EDIT</button>
                             <button className="del" onClick={() => removePost(p.id)}>DELETE</button>
@@ -387,8 +389,8 @@ function ThreadsPageInner() {
                     <p style={{ fontSize: 12.5, color: 'var(--faint)', paddingBottom: 18 }}>아직 글이 없습니다</p>
                   )}
                 </div>
-                {/* 이어쓰기 컴포저 (트위터식, 관리자) */}
-                {isAdmin && (
+                {/* 이어쓰기 컴포저 (트위터식, 타래 주인·관리자) */}
+                {canManage(sel) && (
                   <div className="thr-write">
                     <textarea placeholder="타래 이어쓰기…" value={text} onChange={e => setText(e.target.value)} />
                     {urls.length > 0 && (
@@ -465,7 +467,7 @@ function ThreadsPageInner() {
             {visible.map(w => (
               <div key={w.id} className={`thr-item ${sel?.id === w.id ? 'on' : ''}`} onClick={() => setSelId(w.id)}
                 /* 우클릭 → 메뉴 → 삭제 확인 모달 (v2.0 사용자 요청) — 타래 보기의 오른쪽 카드에서도 */
-                onContextMenu={e => { if (!isAdmin) return; e.preventDefault(); setWCtx({ x: e.clientX, y: e.clientY, id: w.id }); }}>
+                onContextMenu={e => { if (!canManage(w)) return; e.preventDefault(); setWCtx({ x: e.clientX, y: e.clientY, id: w.id }); }}>
                 <div className="th">
                   <CroppedBlobImg fileRef={w.posterId} crop={w.posterCrop} ph={w.ph} />
                 </div>

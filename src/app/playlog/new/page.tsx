@@ -2,7 +2,7 @@
 // 플레이기록 추가 (4.16) — 페이지형 등록
 import React, { Suspense } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/auth';
+import { useMemberWrite } from '@/lib/memberWrite';
 import { useSectionParam, secStamp, secQuery , useSectionTitle } from '@/lib/sectionStore';
 import { useLocalList, newId } from '@/lib/postStore';
 import { PlayRecord, PLAYLOG_SEED } from '@/lib/galleryStore';
@@ -16,14 +16,14 @@ function PlaylogNewPageInner() {
   // 큰 글씨 — 추가 섹션이면 그 이름, 눌렀을 때도 그 목록으로 (v2.0 사용자 제보)
   const tt = useSectionTitle('playlog', sec.id, 'ADD RECORD');
   const router = useRouter();
-  const { isAdmin } = useAuth();
+  const { canAdd } = useMemberWrite();
   const toast = useToast();
   const [records, setRecords] = useLocalList<PlayRecord>('ohome.playlog.v1', PLAYLOG_SEED);
 
-  if (!isAdmin) {
+  if (!canAdd) {
     return (
       <section className="page">
-        <div className="page-head"><PageTitle href={tt.href}>{tt.title}</PageTitle><p>관리자 전용 페이지</p></div>
+        <div className="page-head"><PageTitle href={tt.href}>{tt.title}</PageTitle><p>로그인 후 이용할 수 있습니다</p></div>
       </section>
     );
   }

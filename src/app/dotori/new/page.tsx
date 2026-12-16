@@ -2,7 +2,7 @@
 // 도토리 등록 (4.15) — 페이지형 등록
 import React, { Suspense } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/auth';
+import { useMemberWrite } from '@/lib/memberWrite';
 import { useSectionParam, secStamp, secQuery , useSectionTitle } from '@/lib/sectionStore';
 import { useLocalList, newId } from '@/lib/postStore';
 import { DotoriItem, DOTORI_SEED } from '@/lib/galleryStore';
@@ -16,14 +16,14 @@ function DotoriNewPageInner() {
   // 큰 글씨 — 추가 섹션이면 그 이름, 눌렀을 때도 그 목록으로 (v2.0 사용자 제보)
   const tt = useSectionTitle('dotori', sec.id, 'ADD DOTORI');
   const router = useRouter();
-  const { isAdmin } = useAuth();
+  const { canAdd } = useMemberWrite();
   const toast = useToast();
   const [items, setItems] = useLocalList<DotoriItem>('ohome.dotori.v1', DOTORI_SEED);
 
-  if (!isAdmin) {
+  if (!canAdd) {
     return (
       <section className="page">
-        <div className="page-head"><PageTitle href={tt.href}>{tt.title}</PageTitle><p>관리자 전용 페이지</p></div>
+        <div className="page-head"><PageTitle href={tt.href}>{tt.title}</PageTitle><p>로그인 후 이용할 수 있습니다</p></div>
       </section>
     );
   }
