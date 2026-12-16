@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import RpText from '@/components/rp/RpText';
+import { getBlob } from '@/lib/blobStore';
 import { useLocalList, newId } from '@/lib/postStore';
 import {
   RpRoom, RpMessage, RP_SEED, hexRgb, rpLastDate, rpHasNew,
@@ -138,6 +139,7 @@ export default function RpPage() {
 
   // 메시지 수정(본인) — 모달
   const [editMsg, setEditMsg] = useState<RpMessage | null>(null);
+  const [titleEdit, setTitleEdit] = useState<string | null>(null);   // 방 제목 수정 창 (null이면 닫힘)
   const [editText, setEditText] = useState('');
   const saveMsg = () => {
     if (!sel || !editMsg) return;
@@ -244,6 +246,12 @@ export default function RpPage() {
     if (!sel) return;
     setRooms(rooms.map(r => r.id === sel.id ? { ...r, ...p } : r));
   };
+  const saveTitle = () => {
+    const t = (titleEdit ?? '').trim();
+    if (!t) return;   // 빈 제목은 저장하지 않는다
+    patchRoom({ title: t });
+    setTitleEdit(null);
+  };
   const removeRoom = () => {
     if (!sel) return;
     const count = msgsOf(sel).length;
@@ -254,25 +262,67 @@ export default function RpPage() {
     }, `대화 ${count}개도 함께 삭제됩니다.`);
   };
 
-  // 완결 로그 HTML 내보내기 (4.9 — TRPG 백업에 붙일 수 있는 형태)
-  const exportHtml = () => {
-    if (!sel) return;
-    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>');
-    // 지문 표시 — **지문** 또는 *지문* 을 옅은 회색 기울임으로
-    const narr = (s: string) => esc(s).replace(/\*\*([\s\S]+?)\*\*|\*([^*\n]+?)\*/g, (_m, a, b) => `<span style="color:#9b9ba1;font-style:italic">${a ?? b}</span>`);
-    const rows = msgsOf(sel).map(m => {
-      if (m.kind === 'desc') {
-        return `<p style="text-align:center;color:#4a505a;line-height:1.8;margin:14px 0">${esc(m.text)}</p>`;
-      }
+  // 대화 내보내기 — 화면과 같은 모양(프사 · 이름 색 · 테마색 말풍선 · 시간 · 지문 스타일)의 HTML 한 파일.
+  // 프사는 화면과 같은 크롭을 적용해 96×96 이미지로 만들어 파일 안에 넣는다(인물당 한 번) — 파일 하나로 어디서든 열린다.
+  const exportHtml = async () => {
+    if (!sel || !user) return;
+    const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // 지문 표시 — **지문** 또는 *지문* 은 옅은 회색 기울임
+    const narr = (t: string) => esc(t).replace(/\*\*([\s\S]+?)\*\*|\*([^*\n]+?)\*/g, (_m, a, b) => `<span class="nar">${a ?? b}</span>`);
+    const faceUri = async (ch?: Character): Promise<string> => {
+      if (!ch?.thumbId) return '';
+      try {
+        const blob = await getBlob(ch.thumbId);
+        if (!blob) return '';
+        const bmp = await createImageBitmap(blob);
+        const S = 96;
+        const c = ch.thumbCrop ?? { x: 0, y: 0, scale: 1 };
+        const wide = bmp.width / bmp.height >= 1;   // 프레임이 정사각형 — 화면의 CropImg와 같은 계산
+        const h = wide ? c.scale * S : (c.scale * S * bmp.height) / bmp.width;
+        const w = wide ? (h * bmp.width) / bmp.height : c.scale * S;
+        const cv = document.createElement('canvas');
+        cv.width = S; cv.height = S;
+        const g = cv.getContext('2d');
+        if (!g) return '';
+        g.drawImage(bmp, (0.5 + c.x) * S - w / 2, (0.5 + c.y) * S - h / 2, w, h);
+        return cv.toDataURL('image/webp', 0.85);
+      } catch { return ''; }
+    };
+    const msgs = msgsOf(sel);
+    const usedIds = Array.from(new Set(msgs.filter(m => m.kind !== 'desc').map(m => m.charId)));
+    const faceCss: string[] = [];
+    const faceCls = new Map<string, string>();
+    for (let k = 0; k < usedIds.length; k++) {
+      const ch = rpChars.find(c => c.id === usedIds[k]);
+      const uri = await faceUri(ch);
+      if (uri) { faceCls.set(String(usedIds[k]), `f${k}`); faceCss.push(`.rpx .f${k}{background-image:url(${uri})}`); }
+    }
+    let lastDay = '';
+    const rows = msgs.map(m => {
+      const d = new Date(m.date);
+      const dayKey = `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
+      const day = dayKey !== lastDay ? `<div class="day">${dayKey}</div>\n` : '';
+      lastDay = dayKey;
+      if (m.kind === 'desc') return `${day}<div class="d">${esc(m.text)}</div>`;
       const ch = rpChars.find(c => c.id === m.charId);
-      const name = ch?.name ?? '';
-      const color = ch?.color ?? '#5d636d';
-      return `<div style="margin:10px 0;line-height:1.7;word-break:keep-all;overflow-wrap:break-word"><b style="color:${color};letter-spacing:.05em">${esc(name)}</b> — ${narr(m.text)}</div>`;
+      const rightSide = ch ? (!!charGrant(ch, user.id) || (!!ch.own && isAdmin)) : (!!m.charOwn && isAdmin);
+      const fc = faceCls.get(String(m.charId)) ?? '';
+      return `${day}<div class="m${rightSide ? ' me' : ''}" style="--cc:${hexRgb(ch?.color)}"><div class="f ${fc}"></div><div><div class="w">${esc(ch?.name ?? '')}</div><div class="b">${narr(m.text)}</div><div class="t">${fmtHM(m.date)}</div></div></div>`;
     }).join('\n');
-    const html = `<div style="font-family:sans-serif;max-width:720px;margin:0 auto">
-<h2 style="letter-spacing:.08em">${esc(sel.title)}</h2>
-${rows}
-</div>`;
+    const css = `.rpx{font-family:'Pretendard',-apple-system,'Segoe UI','Noto Sans KR','Malgun Gothic',sans-serif;max-width:720px;margin:0 auto;padding:18px;display:flex;flex-direction:column;gap:14px;color:#2b2f36;background:#fcfcfb;border-radius:14px;box-sizing:border-box}
+.rpx h2{margin:0 0 6px;font-size:16px;letter-spacing:.08em}
+.rpx .m{display:flex;gap:10px;max-width:calc(86% - 20px);--cc:93,99,109}
+.rpx .m.me{margin-left:auto;flex-direction:row-reverse;text-align:right}
+.rpx .f{width:38px;height:38px;border-radius:11px;flex-shrink:0;background:rgba(var(--cc),.18) center/cover no-repeat}
+.rpx .w{font-size:10.5px;color:rgb(var(--cc));font-weight:700;margin-bottom:3px;letter-spacing:.05em}
+.rpx .b{padding:10px 14px;border-radius:13px;border-top-left-radius:4px;font-size:12.5px;line-height:1.7;background:rgba(var(--cc),.10);border:1px solid rgba(var(--cc),.22);color:#2b2f36;text-align:left;white-space:pre-line;word-break:keep-all;overflow-wrap:break-word}
+.rpx .me .b{border-top-left-radius:13px;border-top-right-radius:4px}
+.rpx .t{font-size:9px;color:#9a9ea6;margin-top:3px}
+.rpx .nar{font-style:italic;opacity:.5}
+.rpx .d{align-self:center;text-align:center;max-width:82%;font-size:12.5px;line-height:1.8;color:#4a505a;white-space:pre-line;word-break:keep-all;overflow-wrap:break-word}
+.rpx .day{align-self:center;font-size:10px;color:#9a9ea6;letter-spacing:.08em}
+${faceCss.join('\n')}`;
+    const html = `<div class="rpx">\n<style>\n${css}\n</style>\n<h2>${esc(sel.title)}</h2>\n${rows}\n</div>`;
     const u = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     const a = document.createElement('a');
     a.href = u; a.download = `${sel.title}.html`;
@@ -365,6 +415,10 @@ ${rows}
                   <small>{roomLabel(sel)}</small>
                 </div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  {canManage && (
+                    <button className="btn btn-ghost" style={{ padding: '4px 10px', fontSize: 10.5 }}
+                      onClick={() => setTitleEdit(sel.title)}>제목 수정</button>
+                  )}
                   <span className="pill">{sel.status === 'done' ? (sel.isPublic ? '완결 · 공개' : '완결') : '진행중'}</span>
                   {/* 삭제된 캐릭터가 남아 있으면 재연동 (v1.9) */}
                   {canManage && brokenChars.length > 0 && (
@@ -563,6 +617,14 @@ ${rows}
           <button className="btn btn-dark" onClick={saveMsg}>SAVE</button>
         </>}>
         <KTextarea style={{ minHeight: 100 }} value={editText} onChange={e => setEditText(e.target.value)} />
+      </Modal>
+      {/* 방 제목 수정 — 방을 만든 사람과 관리자 */}
+      <Modal open={titleEdit !== null} onClose={() => setTitleEdit(null)} small title="방 제목 수정" dirty
+        actions={<>
+          <button className="btn btn-ghost" onClick={() => setTitleEdit(null)}>CANCEL</button>
+          <button className="btn btn-dark" onClick={saveTitle}>SAVE</button>
+        </>}>
+        <KInput value={titleEdit ?? ''} onChange={e => setTitleEdit(e.target.value)} />
       </Modal>
       {/* 캐릭터 다시 연결 — 삭제된 캐릭터의 발화를 다른 캐릭터로 (v1.9) */}
       <Modal open={relinkOpen} onClose={() => setRelinkOpen(false)} small title="캐릭터 다시 연결"
