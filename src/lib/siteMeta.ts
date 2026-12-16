@@ -95,3 +95,6 @@ export async function siteMeta(): Promise<SiteMeta> {
     return FALLBACK;   // 네트워크·권한 문제면 기본 제목으로
   }
 }
+
+/** 서버 코드(웹푸시 라우트)가 연결 설정을 읽을 때 쓴다 */
+export const serverSideConfig = readConfig;

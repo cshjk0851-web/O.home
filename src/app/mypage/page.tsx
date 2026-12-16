@@ -19,6 +19,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ColorField } from '@/components/ui/ColorField';
 import { fileDrop } from '@/lib/dnd';
 import { useToast } from '@/components/ui/Toast';
+import { PushSettings } from '@/components/shell/PushSettings';
 import { PageTitle, EditableDesc } from '@/components/ui/PageText';
 
 export default function MyPage() {
@@ -182,6 +183,8 @@ export default function MyPage() {
             </div>
           </div>
         </div>
+
+        <PushSettings />
 
         {/* 나에게 연동된 캐릭터 — 일반 회원만 (관리자는 전권이라 불필요) */}
         {!isAdmin && (

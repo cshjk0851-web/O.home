@@ -11,6 +11,7 @@ import { newId } from './postStore';
 import { isServerMode, backend } from './backend';
 import { fetchList, syncList } from './db';
 import { currentUserId } from './currentUser';
+import { webPushTo } from './push';
 
 export type NotifType = 'rp' | 'comment' | 'guest';
 export interface Notif {
@@ -86,6 +87,8 @@ export function pushNotif(n: {
   type: NotifType; toUserId: string; title: string; body?: string; href: string; dedupeKey?: string;
 }) {
   if (!notifSettings(n.toUserId)[n.type]) return;
+  // 웹푸시 — 받는 사람이 켜 둔 기기로 (실패해도 조용히)
+  void webPushTo([n.toUserId], { title: n.title, body: n.body, url: n.href, tag: n.dedupeKey ?? n.type, kind: n.type });
   const list = readNotifs();
   if (n.dedupeKey) {
     const i = list.findIndex(x => !x.read && x.toUserId === n.toUserId

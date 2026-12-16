@@ -50,6 +50,8 @@ export interface Backend {
   signIn(id: string, password: string): Promise<{ ok: boolean; error?: string }>;
   signUp(id: string, password: string, nickname: string): Promise<{ ok: boolean; error?: string }>;
   signOut(): Promise<void>;
+  /** 로그인 토큰 — 웹푸시 서버가 호출한 사람이 이 홈의 회원인지 확인하는 데 쓴다 (Firebase 전용) */
+  authToken?(): Promise<string | null>;
   resetPassword(email: string): Promise<{ ok: boolean; error?: string }>;
   updateProfile(patch: { nickname?: string; avatarUrl?: string | null; avatarColor?: string | null }): Promise<{ ok: boolean; error?: string }>;
   /** 첫 계정을 이 홈의 관리자로 등록 (관리자가 아직 없을 때만) */
@@ -104,6 +106,7 @@ export const COLLECTION_OF: Record<string, string> = {
   'ohome.dotori.v1': 'dotori',
   'ohome.playlog.v1': 'playlog',
   'ohome.rp.v1': 'rp_rooms',
+  'ohome.pushsubs.v1': 'push_subs',   // 웹푸시 기기 구독
   'ohome.threads.v1': 'threads',
   'ohome.diary.v1': 'diary',
   'ohome.memo.v1': 'memos',
