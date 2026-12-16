@@ -267,8 +267,8 @@ export default function RpPage() {
   const exportHtml = async () => {
     if (!sel || !user) return;
     const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    // 지문 표시 — **지문** 또는 *지문* 은 옅은 회색 기울임
-    const narr = (t: string) => esc(t).replace(/\*\*([\s\S]+?)\*\*|\*([^*\n]+?)\*/g, (_m, a, b) => `<span class="nar">${a ?? b}</span>`);
+    // 지문 표시 — **지문** · *지문* · (지문) 은 옅은 회색 기울임 (괄호는 쓴 그대로 남긴다)
+    const narr = (t: string) => esc(t).replace(/\*\*([\s\S]+?)\*\*|\*([^*\n]+?)\*|\((?:[^()]|\([^()]*\))*\)/g, (m, a, b) => `<span class="nar">${a ?? b ?? m.replace(/\*+/g, '')}</span>`);
     const faceUri = async (ch?: Character): Promise<string> => {
       if (!ch?.thumbId) return '';
       try {
