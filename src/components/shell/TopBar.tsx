@@ -285,6 +285,12 @@ export function TopBar() {
           </div>
           <div className={`user-menu ${menuOpen ? 'open' : ''}`}>
             <button onClick={() => { setMenuOpen(false); nav('/mypage'); }}>정보수정</button>
+            {/* 일반 회원 — 메인 화면 편집모드 (공동 편집) */}
+            {!isAdmin && !!user && (editAvailable || editOn) && (
+              <button onClick={() => { setMenuOpen(false); toggleEdit(); }}>
+                편집모드 {editOn ? '끄기' : '켜기'}
+              </button>
+            )}
             {isAdmin && (
               <>
                 {/* 편집모드 항목은 지원 페이지에서만 노출 (편집 중이면 끄기 위해 항상 표시) */}

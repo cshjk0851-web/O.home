@@ -58,9 +58,10 @@ service cloud.firestore {
     }
 
     // ── 사이트 설정 (읽기 공개 · 쓰기 관리자) ────────────────────
+    // 단, 메인 화면 배치(ohome.main.v1)만 로그인한 회원도 고칠 수 있다 — 메인 편집모드 공동 편집
     match /settings/{key} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAdmin() || (signedIn() && key == 'ohome.main.v1');
     }
 
     // ── 콘텐츠 ─────────────────────────────────────────────────

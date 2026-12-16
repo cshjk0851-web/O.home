@@ -117,7 +117,7 @@ interface MainCtx {
 const Ctx = createContext<MainCtx | null>(null);
 
 export function MainStoreProvider({ children }: { children: React.ReactNode }) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [state, setState] = useState<MainState>(DEFAULT_STATE);
@@ -169,13 +169,18 @@ export function MainStoreProvider({ children }: { children: React.ReactNode }) {
       setNotice('모바일에서는 편집모드를 사용할 수 없습니다. PC에서 해주세요.');
       return;
     }
+    // 일반 회원은 메인 화면(공동 편집)에서만 — 목록 화면의 카드 순서는 글쓴이·관리자만 바꿀 수 있어서 관리자 전용
+    if (!isAdmin && pathname !== '/') {
+      setNotice('편집모드는 메인 화면에서만 켤 수 있습니다.');
+      return;
+    }
     if (!EDIT_PAGES.includes(pathname)) {
       setNotice(`이 페이지에서는 편집모드를 켤 수 없습니다.\n가능한 페이지: ${EDIT_PAGE_NAMES}`);
       return;
     }
     snapshot.current = JSON.parse(JSON.stringify(state));
     setEditOn(true);
-  }, [pathname, state]);
+  }, [pathname, state, isAdmin]);
 
   const endEdit = useCallback((save: boolean) => {
     if (save) persist(state);
@@ -193,10 +198,10 @@ export function MainStoreProvider({ children }: { children: React.ReactNode }) {
   }, [state, persist, router]);
 
   const toggleEdit = useCallback(() => {
-    if (!isAdmin) return;
+    if (!isAdmin && !user) return;   // 로그인한 회원이면 (메인 화면 공동 편집 — 서버 규칙도 이 키만 회원에게 허용)
     if (editOn) setExitOpen(true);
     else startEdit();
-  }, [isAdmin, editOn, startEdit]);
+  }, [isAdmin, user, editOn, startEdit]);
 
   const requestExit = useCallback((pendingHref?: string) => {
     pendingNav.current = pendingHref ?? null;
@@ -273,7 +278,7 @@ export function MainStoreProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <Ctx.Provider value={{
-      state, editOn, editAvailable: EDIT_PAGES.includes(pathname), gridOn, setGridOn, toggleEdit, requestExit, guardNav,
+      state, editOn, editAvailable: EDIT_PAGES.includes(pathname) && (isAdmin || pathname === '/'), gridOn, setGridOn, toggleEdit, requestExit, guardNav,
       updateWidget, addWidget, removeWidget, setLayoutMode, setMobileOff, setMobileOrder, saveNow, resetMain,
     }}>
       {children}

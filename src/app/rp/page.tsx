@@ -371,6 +371,11 @@ ${rows}
                     <button className="btn btn-ghost" style={{ padding: '4px 10px', fontSize: 10.5, color: 'var(--accent)' }}
                       onClick={() => setRelinkOpen(true)}>RELINK</button>
                   )}
+                  {/* 내보내기 — 진행중에도 언제든 (완결 후 관리 버튼 묶음에는 따로 있다). 방 참여자 누구나 */}
+                  {(sel.status === 'ongoing' || !canManage) && (
+                    <button className="btn btn-ghost" style={{ padding: '4px 10px', fontSize: 10.5 }}
+                      onClick={exportHtml}>대화 내보내기</button>
+                  )}
                   {canManage && sel.status === 'ongoing' && (
                     <button className="btn btn-ghost" style={{ padding: '4px 10px', fontSize: 10.5 }}
                       onClick={() => setEndAsk(true)}>END</button>
@@ -386,7 +391,7 @@ ${rows}
                         {sel.isPublic ? 'UNPUBLISH' : 'PUBLISH'}
                       </button>
                       <button className="btn btn-ghost" style={{ padding: '4px 10px', fontSize: 10.5 }}
-                        onClick={exportHtml}>EXPORT</button>
+                        onClick={exportHtml}>대화 내보내기</button>
                     </>
                   )}
                   {canManage && (
