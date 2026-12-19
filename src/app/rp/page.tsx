@@ -2,8 +2,9 @@
 // 역극 (4.9) — 실시간 채팅형. 방 개설(자관 기반/자유) · 참여자에게만 존재 노출 ·
 // 캐릭터 선택 발화(테마색 말풍선) · 지문(/desc) · 메시지 수정/삭제 · 완결/공개 전환 · HTML 내보내기
 // ※ 실시간 송수신·입력 중 표시·참여자 전원 동의는 Supabase Realtime 연동 시 활성화 (현재 localStorage)
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
+import { useSearchParams } from 'next/navigation';
 import RpText from '@/components/rp/RpText';
 import { getBlob } from '@/lib/blobStore';
 import { useLocalList, newId } from '@/lib/postStore';
@@ -35,7 +36,7 @@ const fmtHM = (iso: string) => {
 import { useMembers } from '@/lib/members';
 import { pushNotif } from '@/lib/notifStore';
 
-export default function RpPage() {
+function RpPageInner() {
   const { user, isAdmin } = useAuth();
   const toast = useToast();
   const del = useConfirmDelete();
@@ -62,6 +63,17 @@ export default function RpPage() {
       .sort((a, b) => rpLastDate(b, messagesFor(msgRows, b.id, b.messages))
         .localeCompare(rpLastDate(a, messagesFor(msgRows, a.id, a.messages))))
     : []), [rooms, user, msgRows, rels, chars]);
+  // 알림·링크로 들어올 때 — 주소의 ?room=방id 로 그 방을 바로 연다 (완결 방이면 상태 필터도 맞춘다)
+  const qRoom = useSearchParams().get('room');
+  const handledRoom = useRef<string | null>(null);
+  useEffect(() => {
+    if (!qRoom || handledRoom.current === qRoom) return;
+    const r = allMine.find(x => x.id === qRoom);
+    if (!r) return;                       // 방 목록이 아직 로드 중이면 로드된 뒤 다시 시도
+    handledRoom.current = qRoom;
+    setSelId(r.id);
+    setFStatus(f => (f === 'all' || f === r.status ? f : r.status));
+  }, [qRoom, allMine]);
   const myRooms = useMemo(() => allMine.filter(r => fStatus === 'all' || r.status === fStatus), [allMine, fStatus]);
   const sel = myRooms.find(r => r.id === selId) ?? myRooms[0];
   const cntS = (s: 'all' | 'ongoing' | 'done') =>
@@ -131,7 +143,7 @@ export default function RpPage() {
     // 알림 (4.13) — 나를 제외한 참여자에게, 방 단위로 묶어서 (디스코드 DM은 봇 연동 시)
     memberIdsOf(sel).filter(id => id !== user.id).forEach(id =>
       pushNotif({
-        type: 'rp', toUserId: id, href: '/rp', dedupeKey: `rp:${sel.id}`,
+        type: 'rp', toUserId: id, href: `/rp?room=${sel.id}`, dedupeKey: `rp:${sel.id}`,
         title: `역극 「${sel.title}」 새 메시지`,
         body: t.slice(0, 60),
       }));
@@ -664,4 +676,9 @@ ${faceCss.join('\n')}`;
       {del.element}
     </section>
   );
+}
+
+export default function RpPage() {
+  // useSearchParams는 Suspense 안에서 써야 빌드(정적 생성)가 통과한다
+  return <Suspense fallback={null}><RpPageInner /></Suspense>;
 }

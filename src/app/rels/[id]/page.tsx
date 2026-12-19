@@ -1275,7 +1275,7 @@ export default function RelDetailPage() {
         <div className="panel widget" style={{ margin: 0, ...(au?.hideLog ? { gridColumn: '1/-1' } : null) }}>
           <h4>역극 <span className="more" onClick={() => router.push('/rp')}>더보기 ›</span></h4>
           {relRooms.length > 0 ? relRooms.map(rm => (
-            <div key={rm.id} className="dday-row" style={{ cursor: 'var(--cur-pointer,pointer)' }} onClick={() => router.push('/rp')}>
+            <div key={rm.id} className="dday-row" style={{ cursor: 'var(--cur-pointer,pointer)' }} onClick={() => router.push(`/rp?room=${rm.id}`)}>
               <span>{rm.title}</span>
               <b style={{ fontSize: 11, color: 'var(--faint)' }}>
                 {rm.status === 'done' ? (rm.isPublic ? '완결 · 공개' : '완결') : '진행중'}
